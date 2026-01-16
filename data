@@ -1,0 +1,82 @@
+# Nama Identitas: wandono
+# Proyek: Klasifikasi Kepuasan Penumpang Maskapai (Supervised Learning)
+
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import classification_report, accuracy_score, confusion_matrix
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+# 1. Load Dataset
+print("Identitas: wandono")
+train_df = pd.read_csv('airline_300_balanced.csv')
+test_unlabeled_df = pd.read_csv('airline_20_test_unlabeled.csv')
+
+# 2. Preprocessing Data
+def preprocess_data(df, is_train=True):
+    # Menghapus ID karena tidak memiliki nilai prediktif
+    df = df.drop(columns=['ID'])
+    
+    # Mengisi missing values pada Arrival Delay (jika ada) dengan median
+    if 'Arrival Delay' in df.columns:
+        df['Arrival Delay'] = df['Arrival Delay'].fillna(df['Arrival Delay'].median())
+    
+    # Encoding Variabel Kategorikal
+    le = LabelEncoder()
+    categorical_cols = ['Gender', 'Class']
+    for col in categorical_cols:
+        df[col] = le.fit_transform(df[col])
+        
+    if is_train:
+        # Encoding Target
+        df['Satisfaction'] = le.fit_transform(df['Satisfaction'])
+    
+    return df, le
+
+# Proses Data Training
+train_processed, target_encoder = preprocess_data(train_df)
+
+# 3. Splitting Data (Train-Validation Split)
+X = train_processed.drop(columns=['Satisfaction'])
+y = train_processed['Satisfaction']
+
+X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# 4. Inisialisasi dan Training Model
+# Menggunakan Random Forest
+model = RandomForestClassifier(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# 5. Validasi Model (Hasil untuk identitas: wandono)
+y_pred = model.predict(X_val)
+
+print("\n=== HASIL VALIDASI MODEL (Identitas: wandono) ===")
+print(f"Accuracy Score: {accuracy_score(y_val, y_pred):.4f}")
+print("\nClassification Report:")
+print(classification_report(y_val, y_pred, target_names=['Neutral/Dissatisfied', 'Satisfied']))
+
+# 6. Prediksi pada Data Unlabeled (airline_20_test_unlabeled.csv)
+# Siapkan data test
+test_features = test_unlabeled_df.copy()
+# Drop ID untuk prediksi
+X_test = test_features.drop(columns=['ID', 'Satisfaction'], errors='ignore')
+
+# Encoding kategori pada data test
+le_test = LabelEncoder()
+for col in ['Gender', 'Class']:
+    X_test[col] = le_test.fit_transform(X_test[col])
+
+# Lakukan Prediksi
+test_predictions = model.predict(X_test)
+test_unlabeled_df['Satisfaction'] = target_encoder.inverse_transform(test_predictions)
+
+# Tampilkan hasil prediksi 20 data pertama
+print("\n=== HASIL PREDIKSI DATA UNLABELED (Top 20) ===")
+print(test_unlabeled_df[['ID', 'Gender', 'Age', 'Satisfaction']])
+
+# Simpan ke file baru
+test_unlabeled_df.to_csv('airline_20_labeled_wandono.csv', index=False)
+print("\nFile hasil klasifikasi disimpan dengan nama: airline_20_labeled_wandono.csv")
